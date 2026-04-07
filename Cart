@@ -1,0 +1,86 @@
+#include <SPI.h>
+#include <MFRC522.h> // Include the RFID library
+
+// Robot motor constants
+const int LeftMotorForward = 5;
+const int LeftMotorBackward = 6;
+const int RightMotorForward = 7;
+const int RightMotorBackward = 8;
+
+// RFID pins
+#define SS_PIN 10  // Slave Select pin for RFID
+#define RST_PIN 9   // Reset pin for RFID
+
+MFRC522 rfid(SS_PIN, RST_PIN); // Create MFRC522 instance
+
+// Replace with your RFID tag's UID values
+const byte targetUID[] = {0xAB, 0xCD, 0xEF, 0x01}; // Change these values
+
+void setup() {
+    Serial.begin(9600); // Initialize serial communication
+    SPI.begin(); // Init SPI bus
+    rfid.PCD_Init(); // Init MFRC522
+    Serial.println("RFID reader ready.");
+
+    // Motor setup
+    pinMode(LeftMotorForward, OUTPUT);
+    pinMode(LeftMotorBackward, OUTPUT);
+    pinMode(RightMotorForward, OUTPUT);
+    pinMode(RightMotorBackward, OUTPUT);
+}
+
+void loop() {
+    if (readRFID()) {
+        moveForward(); // Follow the RFID tag
+    } else {
+        moveStop(); // Stop if the tag is not detected
+    }
+    delay(100); // Small delay for stability
+}
+
+bool readRFID() {
+    // Look for a new card
+    if (!rfid.PICC_IsNewCardPresent()) {
+        return false; // No new card present
+    }
+    // Select one of the cards
+    if (!rfid.PICC_ReadCardSerial()) {
+        return false; // Could not read card
+    }
+
+    // Print the UID for debugging
+    Serial.print("UID: ");
+    for (byte i = 0; i < rfid.uid.size; i++) {
+        Serial.print(rfid.uid.uidByte[i], HEX);
+        Serial.print(" ");
+    }
+    Serial.println();
+
+    // Compare UID with the target UID
+    if (rfid.uid.size == 4 && 
+        rfid.uid.uidByte[0] == targetUID[0] &&
+        rfid.uid.uidByte[1] == targetUID[1] &&
+        rfid.uid.uidByte[2] == targetUID[2] &&
+        rfid.uid.uidByte[3] == targetUID[3]) {
+        Serial.println("Tag detected! Following...");
+        return true; // RFID tag matched
+    }
+    
+    return false; // No matching tag
+}
+
+void moveStop() {
+    // Stop all motors
+    digitalWrite(LeftMotorForward, LOW);
+    digitalWrite(RightMotorForward, LOW);
+    digitalWrite(LeftMotorBackward, LOW);
+    digitalWrite(RightMotorBackward, LOW);
+}
+
+void moveForward() {
+    // Move forward
+    digitalWrite(LeftMotorForward, HIGH);
+    digitalWrite(RightMotorForward, HIGH);
+    digitalWrite(LeftMotorBackward, LOW);
+    digitalWrite(RightMotorBackward, LOW);
+}
